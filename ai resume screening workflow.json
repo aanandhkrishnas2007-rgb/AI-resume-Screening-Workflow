@@ -1,0 +1,488 @@
+{
+  "name": "ai resume screening workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "enter you details",
+        "formDescription": "we'll get back to you soon",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "NAME",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "EMAIL",
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "PHONE",
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "APPLYING FOR"
+            },
+            {
+              "fieldLabel": "RESUME (PDF)",
+              "fieldType": "file",
+              "acceptFileTypes": "pdf",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2b64c308-470e-4193-b5cd-fbcd4b1f82ff",
+      "name": "On form submission",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.7,
+      "position": [
+        -608,
+        -128
+      ],
+      "webhookId": "1a8072d9-993c-4f1c-871e-135914768e01"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "RESUME__PDF_",
+        "options": {}
+      },
+      "id": "23e57062-adc7-4125-a83c-bdcad6bec181",
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        -592,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a7636f09-84fd-45fd-8472-7430123dcba6",
+              "name": "jobRole",
+              "value": "python developer",
+              "type": "string"
+            },
+            {
+              "id": "b7ffd375-8f6b-49ff-908d-1580b6fe1f84",
+              "name": "jobDescription",
+              "value": "We are hiring a Python Developer with knowledge of Python, Flask, Django, SQL, REST APIs and basic Machine Learning.",
+              "type": "string"
+            },
+            {
+              "id": "341962a6-0d45-4f12-be38-6e3dbcb7e7b4",
+              "name": "minimumExperience",
+              "value": "1 year",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -416,
+        96
+      ],
+      "id": "1cca3e01-478f-485c-babf-7a733eb54bd3",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n\n{{ JSON.stringify({\n  contents: [\n    {\n      parts: [\n        {\n          text:\n            \"You are an AI Resume Screening Assistant.\\n\" +\n            \"Analyze this resume for the following job requirements.\\n\\n\" +\n            \"Job Role: \" + $(\"Edit Fields\").first().json.jobRole + \"\\n\" +\n            \"Job Description: \" + $(\"Edit Fields\").first().json.jobDescription + \"\\n\" +\n            \"Minimum Experience: \" + $(\"Edit Fields\").first().json.minimumExperience + \"\\n\\n\" +\n            \"Resume Text:\\n\" + $(\"Extract from File\").first().json.text + \"\\n\\n\" +\n            \"Extract candidate name, email, phone, technical skills, experience, education, strengths, weaknesses, suitability score out of 100, and recommendation.\\n\" +\n            \"Return ONLY valid JSON. Do not include explanations or Markdown.\"\n        }\n      ]\n    }\n  ],\n  generationConfig: {\n    temperature: 0.2,\n    responseMimeType: \"application/json\"\n  }\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -384,
+        -128
+      ],
+      "id": "2543c431-76d8-41e2-a7d0-6a8f56c47f3d",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "LVKK0WOIhD7QK8sO",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "\nconst raw = $json.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!raw) {\n  throw new Error(\"Gemini response is empty\");\n}\n\nconst cleaned = raw\n  .replace(/```json/gi, \"\")\n  .replace(/```/g, \"\")\n  .trim();\n\nconst start = cleaned.indexOf(\"{\");\nconst end = cleaned.lastIndexOf(\"}\");\n\nif (start === -1 || end === -1) {\n  throw new Error(\"No complete JSON object found\");\n}\n\nconst candidate = JSON.parse(\n  cleaned.substring(start, end + 1)\n);\n\nreturn {\n  json: candidate\n};\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        -128
+      ],
+      "id": "09c0b8d2-f9c2-44c4-be01-6bbc41bf1e30",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1MFWccqucXVfpPwzFslTnZ6-Q45fGyOEtFT4r3wJ_J0k",
+          "mode": "list",
+          "cachedResultName": "resume screening",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1MFWccqucXVfpPwzFslTnZ6-Q45fGyOEtFT4r3wJ_J0k/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1MFWccqucXVfpPwzFslTnZ6-Q45fGyOEtFT4r3wJ_J0k/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "candidate_name": "={{ $json.candidate_name }}",
+            "email": "={{ $json.email }}",
+            "strengths": "={{ $json.strengths }}",
+            "education": "={{ $json.education }}",
+            "experience": "={{ $json.experience }}",
+            "technical_skills": "={{ $json.technical_skills }}",
+            "weaknesses": "={{ $json.weaknesses }}",
+            "suitability_score": "={{ $json.suitability_score }}",
+            "recommendation": "={{ $json.recommendation }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "candidate_name",
+              "displayName": "candidate_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "technical_skills",
+              "displayName": "technical_skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "experience",
+              "displayName": "experience",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "education",
+              "displayName": "education",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "strengths",
+              "displayName": "strengths",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "weaknesses",
+              "displayName": "weaknesses",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "suitability_score",
+              "displayName": "suitability_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "recommendation",
+              "displayName": "recommendation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -192,
+        176
+      ],
+      "id": "b59fcee2-36d3-4faf-b2c8-a545c4fcfd23",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "0gzk1H2ws3ocr27x",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "5064ccae-85ad-42f0-9bb8-056a0165c759",
+              "leftValue": "={{ $json.suitability_score }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        48,
+        176
+      ],
+      "id": "9854bf08-a46c-439f-89d9-f059e96b6cb3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "Interview Invitation – Python Developer",
+        "message": "=Hello {{ $json.candidate_name }},  Congratulations!  Your resume has been reviewed, and you have been shortlisted for the Python Developer position.  We would like to invite you for the next stage of our recruitment process.  Our recruitment team will contact you with the interview schedule and further details.  Thank you for your interest.  Best regards, HR Recruitment Team",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        -96
+      ],
+      "id": "cef59336-73d4-46c4-a685-c26f4dc6d291",
+      "name": "Send a message",
+      "webhookId": "cedee6bd-eacf-4d51-a76b-3c2f7e149dc6",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0UDz61jKCL7U18xe",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=Application Update – Python Develope",
+        "message": "=Hello {{ $json.candidate_name }},  Thank you for applying for the Python Developer position.  After reviewing your application, we regret to inform you that you have not been shortlisted for the next stage at this time.  We appreciate your interest and wish you success in your career.  Best regards, HR Recruitment Team",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        496,
+        192
+      ],
+      "id": "5090092a-f0cc-487f-864d-1701449787a1",
+      "name": "Send a message1",
+      "webhookId": "2f221cae-1dfe-4234-a111-82a9591948f7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0UDz61jKCL7U18xe",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "anandhkrishnas2007@gmail.com",
+        "subject": "New Resume Screening Result",
+        "message": "= Hello HR Team,  A resume has been successfully screened by the AI Resume Screening workflow.  **Candidate:** {{ $json.candidate_name }}  **Email:** {{ $json.email }}    **Experience:** {{ $json.experience }}  **Suitability Score:** {{ $json.suitability_score }}/100  **Recommendation:** {{ $json.recommendation }}  Please review the candidate's resume and screening results in the Google Sheet.  Regards,   AI Resume Screening System",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        112
+      ],
+      "id": "d0664e7d-e2df-47d7-9d71-8f08b576af4f",
+      "name": "Send a message3",
+      "webhookId": "42f722bc-de7b-4ec1-b424-4a30c06346d7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0UDz61jKCL7U18xe",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Send a message3": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5ee3a764-3003-47e4-86aa-0cadfc5c5a49",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a99d4663aef074efdb28856c0e56e14c87c2a8275867014d5692db082b5bff91"
+  },
+  "nodeGroups": [],
+  "id": "atOqrRYM4uHBbbnv",
+  "tags": []
+}
